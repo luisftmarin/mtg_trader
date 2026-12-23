@@ -5,18 +5,38 @@ playgroup. For what the app *is*, see the [README](../README.md).
 
 ## 1. Postgres
 
-Create a free database on [Supabase](https://supabase.com) or
-[Neon](https://neon.tech) and copy the connection string
-(`postgresql://…?sslmode=require`). On Supabase, use the **Session pooler**
-URI and put your database password in place of `[YOUR-PASSWORD]`.
+The app runs on a [Railway](https://railway.app) Postgres database, in the
+same Railway project as the API.
+
+1. In your Railway project, click **+ New → Database → PostgreSQL**.
+2. Open the database and turn on public networking (**Settings →
+   Networking**) so you can reach it from your machine.
+3. Copy its connection URLs (**Connect**, or the **Variables** /
+   **Settings → Connection** section, depending on the Railway UI):
+   - **`DATABASE_PUBLIC_URL`** — `postgresql://postgres:…@….proxy.rlwy.net:<port>/railway`.
+     Use this one locally and for `psql`.
+   - **`DATABASE_URL`** — `…@postgres.railway.internal:5432/railway`. Only
+     works inside Railway; the API service uses this one (see Deploy).
+
+The database name is `railway`, not your project name. Any other Postgres
+works too (local, Supabase, Neon); the API turns TLS on for hosts reached
+over the internet and off for `*.railway.internal` and `localhost`.
 
 ## 2. Migrations
 
-Run the files in `server/migrations/` **in order** (001 through 009) in the
-SQL editor or with `psql -f`. That creates traders, binders, the Scryfall
-cache, trades, comments, notifications, profile settings (`display_name`,
-`phone`, notification toggles), and named wishlists (`009`). `007` (match
-cache) is optional and not required for the live matcher.
+Run the files in `server/migrations/` **in order** with `psql` and the
+public URL (install the client tools with
+`winget install -e --id PostgreSQL.PostgreSQL.18`, or use the database's
+**Console** tab in Railway):
+
+```
+psql "<DATABASE_PUBLIC_URL>" -v ON_ERROR_STOP=1 -f server/migrations/001_init.sql
+```
+
+…then `002` through `009` the same way. There is no `007`; the numbering
+skips it. That creates traders, binders, the Scryfall cache, trades,
+comments, notifications, profile settings (`display_name`, `phone`,
+notification toggles), and named wishlists (`009`).
 
 ## 3. API
 
@@ -28,7 +48,7 @@ cp .env.example .env
 
 In `.env`:
 
-- `DATABASE_URL` — the connection string
+- `DATABASE_URL` — the database's public URL (`DATABASE_PUBLIC_URL`)
 - `JWT_SECRET` — a long random string, e.g.
   `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
 - `ADMIN_SIGNUP_CODE` — optional. Anyone who enters it at register becomes
@@ -65,7 +85,10 @@ screen.
 Deploy the API first so the client has a URL.
 
 1. Push this repo to GitHub.
-2. Host `server/` (Railway, Render, etc.). Set `DATABASE_URL`, `JWT_SECRET`,
+2. Host `server/` on Railway, in the same project as the database. Set
+   `DATABASE_URL` to `${{Postgres.DATABASE_URL}}` (the private network
+   URL — no egress, no TLS needed; pick your database from the `${{`
+   dropdown if it isn't named Postgres), plus `JWT_SECRET`,
    `ALLOWED_ORIGINS` (your frontend origin), and optionally
    `ADMIN_SIGNUP_CODE`.
 3. Host `client/` (Vercel, Netlify, etc.). Set `VITE_API_URL` to the API
@@ -78,3 +101,18 @@ Cardmarket EUR prices live in `scryfall_cards` and refresh with
 start command `node src/jobs/refreshPrices.js` and cron `0 4 * * *` does
 the same (`DATABASE_URL` only). The cache also fills when someone saves a
 binder.
+
+## Backups
+
+Railway's automatic backups need the Pro plan. Otherwise, take a dump now
+and then with the public URL and keep it somewhere private (it holds
+password hashes and phone numbers, so never commit it):
+
+```
+pg_dump "<DATABASE_PUBLIC_URL>" --no-owner --no-privileges --schema=public -f binder-exchange-backup.sql
+```
+
+Restore into an empty database with
+`psql "<url>" -v ON_ERROR_STOP=1 --single-transaction -f binder-exchange-backup.sql`.
+If it stops on `schema "public" already exists`, delete the
+`CREATE SCHEMA public;` line near the top of the dump and run it again.

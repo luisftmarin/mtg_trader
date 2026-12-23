@@ -1,4 +1,4 @@
--- Run this against your Supabase/Neon database after 001_init.sql
+-- Run after 001_init.sql
 
 ALTER TABLE friends ADD COLUMN IF NOT EXISTS password_hash TEXT;
 

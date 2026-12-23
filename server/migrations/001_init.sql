@@ -1,5 +1,6 @@
--- Run this once against your Supabase/Neon database
--- (Supabase: SQL Editor tab. Neon: their SQL console, or `psql` with your connection string.)
+-- Run this once against your Postgres database (Railway: the database's Console
+-- tab, or `psql "<DATABASE_PUBLIC_URL>" -f server/migrations/001_init.sql`).
+-- Then run the later migrations in order; see docs/setup.md.
 
 CREATE TABLE IF NOT EXISTS friends (
   id SERIAL PRIMARY KEY,
