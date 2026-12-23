@@ -1,4 +1,4 @@
--- Run this against your Supabase/Neon database after 003_add_admin.sql
+-- Run after 003_add_admin.sql
 --
 -- Adds the server-side Scryfall cache (card images, types, EUR Cardmarket
 -- prices) plus the per-row language and the profile columns the redesign
